@@ -1,6 +1,5 @@
 """EcFlow suite definition for station-based HARP verification."""
 
-import logging
 from datetime import timedelta
 from pathlib import Path
 
@@ -14,11 +13,9 @@ from tactus.suites.base import (
     EcflowSuiteTriggers,
     SuiteDefinition,
 )
+from tactus.logs import logger
 
 from ..methods import ConfigHarpverify
-
-logger = logging.getLogger(__name__)
-
 
 def _round_up_to_day(value):
     """Return midnight at the start of the next day unless already at midnight."""
@@ -44,7 +41,7 @@ class TactusharpverifSuiteDefinition(SuiteDefinition):
 
         # Wait until the forecast has ended and observations are expected to be available.
         end_datetime = as_datetime(self.config_verif.end)
-        delay = as_timedelta(config["submission.tactusharpverif_group.delay"])
+        delay = as_timedelta(config.get("harpverif.delay","PT0H"))
         if delay < timedelta(0):
             raise ValueError("submission.tactusharpverif_group.delay must not be negative")
         end_date = _round_up_to_day(end_datetime)

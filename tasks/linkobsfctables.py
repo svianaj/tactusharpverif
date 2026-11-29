@@ -13,16 +13,9 @@ import os
 from datetime import datetime
 
 from tactus.tasks.base import Task
+from tactus.logs import logger
 
 from ..methods import ConfigHarpverify
-
-try:
-    from tactus.logs import logger
-except ImportError:  # pragma: no cover
-    import logging
-
-    logger = logging.getLogger(__name__)
-
 
 class LinkOBSFCTABLES(Task):
     """Link the FCTABLES of the experiment and of the references to VERIF_HOME."""

@@ -6,11 +6,9 @@ import shlex
 
 from tactus.tasks.base import Task
 from tactus.tasks.batch import BatchJob
+from tactus.logs import logger
 
 from ..methods import ConfigHarpverify
-
-logger = logging.getLogger(__name__)
-
 
 class Verification(Task):
     """Generate the HARP run configuration and execute point verification."""
@@ -96,14 +94,10 @@ class Verification(Task):
         create_png = bool(exp_args["post"].get("create_png", False))
         png_before = self._snapshot_files(plot_path) if create_png else {}
 
-        if cfg.use_renv:
-            activation = f"source {shlex.quote(cfg.Renv_conf)}"
-        else:
-            activation = cfg.R_module_load
         harp_command = self._harp_command(
             cfg, harp_script, config_yaml_filename, parameters
         )
-        command = " && ".join((activation, harp_command))
+        command = harp_command
         logger.info("Submitting HARP point verification for %s", parameters)
 
         logger.info("Using HARP point-verification script %s", harp_script)
