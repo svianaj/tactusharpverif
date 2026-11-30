@@ -31,8 +31,8 @@ archiving fails the corresponding task rather than being treated as success.
    `pals`, `shinyWidgets`, `cowplot`, `scico`, and `sf`, and make them available
    through the configured R modules.
 
-   2.2 (Activated by default, recommended and only available for ATOS): Make use of a pre-generated harp module. This is activated by setting use_Renv = false in tactusharpverify_plugin.toml, which will use the command set in R_module_load prior to starting any harp script. and no longer requires the renv script.
-Added the module command to the example configuration and documented both options.
+   2.2 (Activated by default, recommended and only available for ATOS): Make use of a pre-generated harp module. This is activated by setting use_Renv = false in tactusharpverify_plugin.toml, which will use the command set in R_module_load prior to starting any harp script
+
 4. Configure the plugin settings in
    [`tactusharpverif_plugin.toml`](./tactusharpverif_plugin.toml). In particular:
    - `HARPSCRIPTS_HOME` must contain `verification/point_verif.R`.
