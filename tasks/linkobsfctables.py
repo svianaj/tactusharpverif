@@ -10,6 +10,7 @@ Resulting layout (non-operational indexing)::
         <ref_model>                                <- symlink to the configured reference path
 """
 import os
+import sys
 from datetime import datetime
 
 from tactus.tasks.base import Task
@@ -187,5 +188,5 @@ class LinkOBSFCTABLES(Task):
         logger.info(f"Preparing experiment FCTABLES from {exp_source}")
         os.makedirs(local_fctables_root, exist_ok=True)
 
-        self._link_experiment(exp_source, local_fctables_exp)
-        self._link_references(cfg.ref_paths, local_fctables_root)
+        #self._link_experiment(exp_source, local_fctables_exp)
+        #self._link_references(cfg.ref_paths, local_fctables_root)

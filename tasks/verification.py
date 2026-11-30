@@ -52,7 +52,7 @@ class Verification(Task):
         parameter = self.config.get("task.args.parameter")
         parameters = ",".join(cfg.parameters_for_task(parameter))
         logger.info(
-            "Starting HARP point verification for %s (%s through %s)",
+            "Starting HARP point verification for {} ({} through {})",
             cfg.case,
             cfg.startyyyymmddhh,
             cfg.endyyyymmddhh,
@@ -87,7 +87,7 @@ class Verification(Task):
         )
         for path in output_paths:
             os.makedirs(path, exist_ok=True)
-            logger.info("Output directory ready: %s", path)
+            logger.info("Output directory ready: {}", path)
         rds_path = exp_args["verif"]["verif_path"][0]
         plot_path = exp_args["post"]["plot_output"][0]
         rds_before = self._snapshot_files(rds_path)
@@ -98,16 +98,16 @@ class Verification(Task):
             cfg, harp_script, config_yaml_filename, parameters
         )
         command = harp_command
-        logger.info("Submitting HARP point verification for %s", parameters)
+        logger.info("Submitting HARP point verification for {}", parameters)
 
-        logger.info("Using HARP point-verification script %s", harp_script)
+        logger.info("Using HARP point-verification script {}", harp_script)
         os.chdir(cfg.harpscripts_home)
         self.batch.run(command)
         rds_after = self._snapshot_files(rds_path)
         if not self._has_new_or_updated_files(rds_before, rds_after):
             logger.warning(
-                "HARP completed without creating or updating RDS output under %s "
-                "for parameter list %s; this can happen when no applicable "
+                "HARP completed without creating or updating RDS output under {} "
+                "for parameter list{}; this can happen when no applicable "
                 "observation or forecast data are available",
                 rds_path,
                 parameters,
@@ -116,9 +116,9 @@ class Verification(Task):
             png_after = self._snapshot_files(plot_path)
             if not self._has_new_or_updated_files(png_before, png_after):
                 logger.warning(
-                    "HARP completed without creating or updating plot output under %s "
-                    "for parameter list %s",
+                    "HARP completed without creating or updating plot output under {} "
+                    "for parameter list {}",
                     plot_path,
                     parameters,
                 )
-        logger.info("HARP point verification completed for %s", cfg.case)
+        logger.info("HARP point verification completed for {}", cfg.case)

@@ -13,28 +13,32 @@
   obstables_path="/ec/res4/hpcperm/snh02/DE_Verification/merged_obstables_allsources/"
 
 [harpverif.experiments]
-  "CY50t2_ALARO_SMHI_20261120_00" = "/scratch/snh/tactus/CY50t2_ALARO_SMHI_20261120_00/archive/sqlite/FCTABLE/CY50t2_ALARO_SMHI_20261120_00/"
-  "CY50t2_HARMONIE_AROME_SMHI_20261120_00" = "/scratch/snh/tactus/CY50t2_HARMONIE_AROME_SMHI_20261120_00/archive/sqlite/FCTABLE/CY50t2_HARMONIE_AROME_SMHI_20261120_00/"
-  "IFS" = "/scratch/snh02/DE_Verification/REF_FCTABLES/IFS"
-  "IFSENS" = "/scratch/snh02/DE_Verification/REF_FCTABLES/IFSENS"
+  "CY50t2_AROME_SMHI_20261120_00" = "/scratch/snh/tactus/{fcst_model}/archive/sqlite/FCTABLE/{fcst_model}/{YYYY}/{MM}/mbr000/FCTABLE_{parameter}_{YYYY}{MM}_{HH}.sqlite"
+  "CY50t2_ALARO_SMHI_20261120_00" = "/scratch/snh/tactus/{fcst_model}/archive/sqlite/FCTABLE/{fcst_model}/{YYYY}/{MM}/mbr000/FCTABLE_{parameter}_{YYYY}{MM}_{HH}.sqlite"
+  "CY50t2_HARMONIE_AROME_SMHI_20261120_00" = "/scratch/snh/tactus/{fcst_model}/archive/sqlite/FCTABLE/{fcst_model}/{YYYY}/{MM}/mbr000/FCTABLE_{parameter}_{YYYY}{MM}_{HH}.sqlite"
+  "IFS" = "/scratch/snh02/DE_Verification/REF_FCTABLES/{fcst_model}/{YYYY}/{MM}/FCTABLE_{parameter}_{YYYY}{MM}_{HH}.sqlite"
+
+[archiving.harpverif]
+
+[archiving.harpverif.compress]
 
 [archiving.harpverif.compress.png]
   active = true
-  inpath = "/scratch/snh/tactus_harp_output/verif_test/PNGs/verif_test/2026102200-2026102206/"
-  outpath = "/scratch/snh/tactus_harp_output/verif_test"
+  inpath = "@HARPVERIF.VERIF_HOME@/@CASE@/PNGs/@CASE@/@YMD_START@@HH_START@-@YMD_END@@HH_END@"
+  outpath = "@HARPVERIF.VERIF_HOME@/@CASE@"
   pattern = "*"
-  tarname = "PNG.tar.gz"
+  tarname = "PNG_@YMD_START@@HH_START@-@YMD_END@@HH_END@.tar.gz"
 
 [archiving.harpverif.compress.rds]
   active = true
-  inpath = "/scratch/snh/tactus_harp_output/verif_test/RDSs/verif_test"
-  outpath = "/scratch/snh/tactus_harp_output/verif_test"
+  inpath = "/@HARPVERIF.VERIF_HOME@/@CASE@/RDSs/@CASE@"
+  outpath = "@HARPVERIF.VERIF_HOME@/@CASE@"
   pattern = "*"
-  tarname = "RDS.tar.gz"
+  tarname = "RDS_@YMD_START@@HH_START@-@YMD_END@@HH_END@.tar.gz"
 
 [archiving.harpverif.ecfs.verif]
   active = true
-  inpath = "/scratch/snh/tactus_harp_output/verif_test"
+  inpath = "@HARPVERIF.VERIF_HOME@/@CASE@"
   outpath = "verif"
   pattern = "*.tar.gz"
 

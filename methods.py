@@ -29,7 +29,6 @@ class ConfigHarpverify:
         self.harpscripts_home = self.platform.substitute(
                 self.config.get("harpverif.harpscript_home", f"{self.home}/oper-harp-verif")
         )
-        logger.info(self.harpscripts_home)
         if not os.path.isdir(self.harpscripts_home):
             unix_group = self.platform.get_platform_value("unix_group")
             tactusmakedirs(self.home, unixgroup=unix_group)
@@ -143,8 +142,8 @@ class ConfigHarpverify:
         if not isinstance(self.sqlites_exp_path, str):
             raise ValueError(f"{sqlite_setting} must be a filesystem path")
 
-        reference_models = self.config.get_as_dict("harpverif.experiments")
-        reference_names = list(reference_models.keys())
+        self.reference_models = self.config.get_as_dict("harpverif.experiments")
+        reference_names = list(self.reference_models.keys())
         if not isinstance(reference_names, (list, tuple)) or not reference_names:
             raise ValueError("REFERENCE_MODEL_NAMES must be a non-empty list")
         if any(
@@ -166,7 +165,7 @@ class ConfigHarpverify:
             run_type = "ensemble" if self.eps else "deterministic"
             raise ValueError(f"No {run_type} reference models are configured")
         self.ref_name = selected_references
-        self.ref_paths = self._reference_paths(reference_models, selected_references)
+        self.ref_paths = self._reference_paths(self.reference_models, selected_references)
 
         self.rdss_path = "RDSs"
         self.pngs_path = "PNGs"
@@ -371,7 +370,14 @@ class ConfigHarpverify:
             raise ValueError(f"Invalid HARP configuration template: {config_template}")
 
         # HARP consumes model lists in reference-first order, with the experiment last.
-        exp_args["verif"]["fcst_model"] = list(self.ref_name) + [self.experiment_name]
+        experiments = list(self.ref_name) # + [self.experiment_name]
+        paths = [self.reference_models[x] for x in self.ref_name]
+
+        #self.platform.add_macro({"YYYY": "{YYYY}", "MM": "{MM}", "HH": "{HH}"})
+        #sqlite_template = self.config["extractsqlite.sqlite_template"].replace("PP", "parameter")
+        #paths.append(os.path.join(self._required_setting("extractsqlite.sqlite_path"),sqlite_template))
+
+        exp_args["verif"]["fcst_model"] = experiments
         exp_args["verif"]["project_name"] = [self.case]
         exp_args["verif"]["lead_time"] = (
             f"seq(0,{self.forecast_range_nr},{self.obs_step})"
@@ -383,14 +389,13 @@ class ConfigHarpverify:
         exp_args["post"]["plot_output"] = [
             os.path.join(self.home, self.case, self.pngs_path)
         ]
-        exp_args["verif"]["fcst_path"] = [
-            os.path.join(self.home, "FCTABLES", self.case)
-        ]
+        exp_args["verif"]["fcst_path"] = ""
+        exp_args["verif"]["fcst_template"] = paths
         exp_args["scorecards"]["ref_model"] = [self.ref_name[0]]
         exp_args["scorecards"]["fcst_model"] = [self.experiment_name]
         if write:
             self.save_yaml(self.config_yaml_filename, exp_args)
-            logger.info("Wrote HARP configuration to %s", self.config_yaml_filename)
+            logger.info("Wrote HARP configuration to {}", self.config_yaml_filename)
         return self.config_yaml_filename, exp_args
 
     @staticmethod
@@ -443,7 +448,7 @@ class ConfigHarpverify:
             )
             if check.returncode == 1:
                 subprocess.run(["emkdir", "-p", ec_target_dir], check=True)
-                logger.info("Created ECFS directory %s", ec_target_dir)
+                logger.info("Created ECFS directory {}", ec_target_dir)
             elif check.returncode != 0:
                 raise subprocess.CalledProcessError(
                     check.returncode, check.args, check.stdout, check.stderr
@@ -459,7 +464,7 @@ class ConfigHarpverify:
         if copied_files == 0:
             raise FileNotFoundError(f"No files found to archive under {origin_path}")
         logger.info(
-            "Archived %d files from %s to %s",
+            "Archived {} files from {} to {}",
             copied_files,
             origin_path,
             ec_base_path,
