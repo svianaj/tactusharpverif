@@ -1,16 +1,16 @@
-[general.plugin_registry.plugins]
-  tactusharpverif = "/perm/snh/git"
+[general]
+  case = "test_verif2"
+
 [suite_control]
   suite_definition = "tactusharpverifSuiteDefinition"
 
 [harpverif]
-  #parameters_sfc = ["T2m","RH2m","Q2m","S10m","D10m","Pmsl","CCtot","Pcp","AccPcp1h","Gmax","AccPcp3h","AccPcp6h","AccPcp12h","AccPcp24h"]
-  parameters_sfc = ["T2m","RH2m","Q2m","S10m","D10m","Pmsl","CCtot","Gmax"]
+  parameters_sfc = ["T2m","RH2m","Q2m","S10m","D10m","Pmsl","CCtot","Pcp","AccPcp1h","Gmax","AccPcp3h","AccPcp6h","AccPcp12h","AccPcp24h"]
   parameters_ua = ["Z","T","Q","D","S","RH"]
   parallel = true
   obs_step=3 # Positive whole-hour observation interval used to construct HARP lead times
   verif_home= "/scratch/@USER@/tactus_harp_output" # Writable root for generated configs, linked FCTABLES, RDS and plots
-  obstables_path="/ec/res4/hpcperm/snh02/DE_Verification/merged_obstables_allsources/"
+  obstables_path="/hpcperm/snh02/DE_Verification/merged_obstables_allsources/"
 
 [harpverif.experiments]
   "CY50t2_AROME_SMHI_20261120_00" = "/scratch/snh/tactus/{fcst_model}/archive/sqlite/FCTABLE/{fcst_model}/{YYYY}/{MM}/mbr000/FCTABLE_{parameter}_{YYYY}{MM}_{HH}.sqlite"

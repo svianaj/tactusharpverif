@@ -1,0 +1,22 @@
+[project]
+  name = "tactus-verify"
+  version = "0.1.0"
+  description = "Thin wrapper exposing a tactus-verify entry point that calls tactus' main."
+  readme = "README.md"
+  requires-python = ">=3.10,<3.13"
+  authors = [{ name = "ACCORD" }]
+  dynamic = ["dependencies"]
+
+  [project.scripts]
+    tactus-verify = "tactus_verify.cli:main"
+
+[build-system]
+  requires = ["poetry-core >= 2.0.0"]
+  build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+  packages = [{ include = "tactus_verify" }]
+
+  [tool.poetry.dependencies]
+    python = ">=3.10,<3.13"
+    tactus = { git = "git@github.com:ACCORD-NWP/tactus.git", rev = "v1.5.0" }

@@ -12,6 +12,8 @@ from tactus.toolbox import Platform
 from tactus.logs import logger
 from tactus.os_utils import tactusmakedirs
 
+from .plugin import TEMPLATES_PATH
+
 def _raise_walk_error(error):
     """Make os.walk permission and I/O failures visible to the task."""
     raise error
@@ -169,14 +171,10 @@ class ConfigHarpverify:
 
         self.rdss_path = "RDSs"
         self.pngs_path = "PNGs"
-        self.plugin_path = self._configured_path(
-            "general.plugin_registry.plugins.tactusharpverif"
-        )
-        self.tactusverify_path = os.path.join(self.plugin_path, "tactusharpverif")
+        self.templates_path = str(TEMPLATES_PATH)
         self.ecfs_archive_relpath_harpoutput = "wtf"
         self.set_params = os.path.join(
-            self.tactusverify_path,
-            "templates",
+            self.templates_path,
             "set_params_eps.R" if self.eps else "set_params_det.R",
         )
         self._validate_parameters_in_set_params()
@@ -357,7 +355,7 @@ class ConfigHarpverify:
     def write_config_yml(self, write=True):
         """Load the selected HARP template and populate this run's paths and dates."""
         template_name = "tactus_conf_eps.yml" if self.eps else "tactus_conf_det.yml"
-        config_template = os.path.join(self.tactusverify_path, "templates", template_name)
+        config_template = os.path.join(self.templates_path, template_name)
         if not os.path.isfile(config_template):
             raise FileNotFoundError(f"HARP configuration template not found: {config_template}")
 
