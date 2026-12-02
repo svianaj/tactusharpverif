@@ -1,10 +1,11 @@
-# Tactusharpverif
+# tactus-verify
 
-A Tactus plugin that builds an ecFlow suite to verify a forecast against station
-observations and configured reference models using the HARP point-verification
-scripts.
+Wrapper package around [tactus](git@github.com:ACCORD-NWP/tactus.git) that
+exposes a console entry point `tactus-verify`. It merges a toml config file on
+top of the default tactus config, writes the merged config to an output file
+and starts the ecflow suite (by delegating to `tactus case -s`).
 
-The suite runs three ordered tasks:
+## Install
 
 1. **LinkOBSFCTABLES** waits until the configured post-forecast delay has passed,
    then validates and links experiment and reference FCTABLES into `VERIF_HOME`.
@@ -79,77 +80,39 @@ SQLite paths are retained when the verification case is created.
 1. Expand the experiment configuration (for example,
    `my_second_test_develop.toml`):
 
-   ```sh
-   tactus case --config-file my_second_test_develop.toml expand_for_verif.toml \
-     --expand-config --o my_second_test_develop_expanded_from_config.toml
-   ```
-   Here `expand_for_verif.toml` defines which parts of the original config file will be expanded. Please note that the expansion should be run by the same user who ran the case, in order to get the correct paths to the sqlites:
+The `tactus` dependency is fetched over SSH (`git@github.com:ACCORD-NWP/tactus.git`,
+`develop` branch), so you need SSH access to that repository.
 
-   ```toml
-   [macros]
+## Usage
 
-   [macros.case]
-   gen_macros = [
-     "general.csc",
-     "general.case",
-     "platform.archive_root",
-     { sqlite_path = "extractsqlite.sqlite_path" },
-     { sqlite_path = "extractsqlite.sqlite_path" },
-     { merged_sqlite_path = "extractsqlite.merged_sqlite_path" },
-     { sqlite_model_name = "extractsqlite.sqlite_model_name" }
-   ]
-   group_macros = ["system"]
-   os_macros = ["USER"]
-   ```
-
-3. Give a "case name" to the verification exercise, and launch the verification plugin using both the expanded experiment configuration and
-   the plugin configuration:
-   ```sh
-   tactus case --config-file /path/to/my_second_test_develop_expanded_from_config.toml /path/to/tactusharpverif_plugin.toml \
-   --case-name my_first_tactusverif_from_expanded_config --start-suite
-   ```
-   or alternatively, create a file e.g. configure_verif with the config files:
-   ```text
-   --config-file
-   /path/to/my_second_test_develop_expanded_from_config.toml
-   /path/to/tactusharpverif_plugin.toml
-   ```
-   and launch the plugin with:
-   ```sh
-   tactus case ?configure_verif --case-name my_first_tactusverif_from_expanded_config \
-     --start-suite
-   ```
-
-
-The suite uses `general.times.start` and, when configured, `general.times.end`
-for the verification date bounds. If `general.times.end` is absent, the end is
-calculated from `general.times.start` plus `general.times.forecast_range`. The
-verification period must be divisible by `OBS_STEP`; the suite rounds the
-effective end and configured delay up to the next midnight for its ecFlow start
-trigger. Ensure the plugin's Tactus version is compatible with the one used to
-run the experiment.
-
-To run both steps in sequence, use [`run_verification.sh`](./run_verification.sh)
-from the directory where you want the expanded TOML written:
-
-```sh
-/path/to/tactusharpverif/run_verification.sh \
-  my_second_test_develop.toml \
-  my_first_tactusverif_from_expanded_config
+```bash
+tactus-verify -c tactusharpverif_plugin.toml                # merged config written to verify.toml, suite started
+tactus-verify -c tactusharpverif_plugin.toml -o myname.toml # custom output file name
 ```
 
-The script writes
-`my_second_test_develop_expanded_from_config.toml`, temporarily creates a
-`configure_verif` argument file that points to that expanded file and the
-plugin TOML, then launches the case. If a `configure_verif` file already exists
-in the current directory, it is restored after launch. An optional third
-argument sets a different output path:
+- `-c` (required): toml config file merged on top of the default tactus config.
+- `-o`: output file for the merged config (default `test.toml`; a name not
+  ending in `.toml` is treated as a directory by tactus).
+- Any other arguments are forwarded to `tactus case`.
 
-```sh
-/path/to/tactusharpverif/run_verification.sh \
-  my_second_test_develop.toml \
-  my_first_tactusverif_from_expanded_config \
-  my_custom_expanded_config.toml
+The default tactus config is resolved as: `$TACTUS_CONFIG_PATH`, else
+`./config.toml`, else the `config.toml` packaged with tactus. Merging, schema
+validation, host detection and ecflow suite start are all performed by tactus
+itself (equivalent to `tactus case -c <default> -o <out> -s <mycase.toml>`).
+
+## Tactus plug-in
+
+The package registers itself as a tactus plug-in, so tactus finds the tasks in
+`tactus_verify/tasks` and the suite definitions in `tactus_verify/suites`:
+
+- `LinkOBSFCTABLES`, `Verification`, `Filesave` (class names lowercased)
+- `tactusharpverifSuiteDefinition` (`suite_control.suite_definition`)
+
+`tactus-verify` injects this into the merged config automatically:
+
+```toml
+[general.plugin_registry.plugins]
+  tactus_verify = "/path/to/dir/containing/tactus_verify"
 ```
 
 ## References and output

@@ -1,7 +1,7 @@
 """Configuration and filesystem helpers for the HARP verification tasks."""
 
-import logging
 import os
+import sys
 import re
 import subprocess
 import tempfile
@@ -9,9 +9,10 @@ from datetime import datetime, timedelta
 
 import yaml
 from tactus.toolbox import Platform
+from tactus.logs import logger
+from tactus.os_utils import tactusmakedirs
 
-logger = logging.getLogger(__name__)
-
+from .plugin import TEMPLATES_PATH
 
 def _raise_walk_error(error):
     """Make os.walk permission and I/O failures visible to the task."""
@@ -25,41 +26,21 @@ class ConfigHarpverify:
         self.config = config
         self.platform = Platform(config)
 
-        self.home = self._configured_path(
-            "submission.tactusharpverif_group.ENV.VERIF_HOME"
+        self.home = self._configured_path("harpverif.verif_home")
+        self.obstables_path = self._configured_path("harpverif.obstables_path")
+        self.harpscripts_home = self._install_oper_harp_verif()
+
+        self.use_renv = False
+        self.obs_step = self._duration_to_hours(
+            self.config.get("harpverif.obs_step", "PT3H")
         )
-        self.obstables_path = self._configured_path(
-            "submission.tactusharpverif_group.ENV.OBSTABLES_PATH"
-        )
-        self.harpscripts_home = self._configured_path(
-            "submission.tactusharpverif_group.ENV.HARPSCRIPTS_HOME"
-        )
-        self.use_renv = self._boolean_setting(
-            "submission.tactusharpverif_group.use_Renv"
-        )
-        if self.use_renv:
-            self.Renv_conf = self._configured_path(
-                "submission.tactusharpverif_group.ENV.Renv_conf"
+        if self.obs_step <= 0:
+            raise ValueError(
+                "harpverif.obs_step must be a positive whole-hour duration; "
+                f"got {self.obs_step} hour(s)"
             )
-        else:
-            self.R_module_load = self._required_setting(
-                "submission.tactusharpverif_group.ENV.R_module_load"
-            )
-            if not isinstance(self.R_module_load, str) or not self.R_module_load.strip():
-                raise ValueError(
-                    "submission.tactusharpverif_group.ENV.R_module_load "
-                    "must be a non-empty shell command"
-                )
-        self.obs_step = self._positive_integer_setting(
-            "submission.tactusharpverif_group.ENV.OBS_STEP"
-        )
-        self.surface_parameters = self._parameters_setting(
-            "submission.tactusharpverif_group.PARAMETERS_SFC"
-        )
-        self.upper_air_parameters = self._parameters_setting(
-            "submission.tactusharpverif_group.PARAMETERS_UA",
-            allow_empty=True,
-        )
+        self.surface_parameters = self.config.get("harpverif.parameters_sfc")
+        self.upper_air_parameters = self.config.get("harpverif.parameters_ua",[])
         overlap = set(self.surface_parameters) & set(self.upper_air_parameters)
         if overlap:
             raise ValueError(
@@ -85,9 +66,7 @@ class ConfigHarpverify:
                 f"UA entries in SFC: {misclassified_surface}"
             )
         self.parameters = self.surface_parameters + self.upper_air_parameters
-        self.parallel = self._boolean_setting(
-            "submission.tactusharpverif_group.PARALLEL"
-        )
+        self.parallel = self.config.get("harpverif.parallel",True)
 
         self.case = self.config["general.case"]
         if (
@@ -122,7 +101,7 @@ class ConfigHarpverify:
             self.forecast_range = self._required_setting(
                 "general.times.forecast_range"
             )
-            self.forecast_range_nr = self._duration_to_hours(self.forecast_range)
+            self.forecast_range_nr = self._duration_to_hours( self.forecast_range)
             if self.forecast_range_nr < 0:
                 raise ValueError("general.times.forecast_range must not be negative")
             end_datetime = start_datetime + timedelta(hours=self.forecast_range_nr)
@@ -163,9 +142,8 @@ class ConfigHarpverify:
         if not isinstance(self.sqlites_exp_path, str):
             raise ValueError(f"{sqlite_setting} must be a filesystem path")
 
-        reference_names = self._required_setting(
-            "submission.tactusharpverif_group.ENV.REFERENCE_MODEL_NAMES"
-        )
+        self.reference_models = self.config.get_as_dict("harpverif.experiments")
+        reference_names = list(self.reference_models.keys())
         if not isinstance(reference_names, (list, tuple)) or not reference_names:
             raise ValueError("REFERENCE_MODEL_NAMES must be a non-empty list")
         if any(
@@ -187,20 +165,14 @@ class ConfigHarpverify:
             run_type = "ensemble" if self.eps else "deterministic"
             raise ValueError(f"No {run_type} reference models are configured")
         self.ref_name = selected_references
-        self.ref_paths = self._reference_paths(reference_names, selected_references)
+        self.ref_paths = self._reference_paths(self.reference_models, selected_references)
 
         self.rdss_path = "RDSs"
         self.pngs_path = "PNGs"
-        self.plugin_path = self._configured_path(
-            "general.plugin_registry.plugins.tactusharpverif"
-        )
-        self.tactusverify_path = os.path.join(self.plugin_path, "tactusharpverif")
-        self.ecfs_archive_relpath_harpoutput = self._required_setting(
-            "submission.tactusharpverif_group.ENV.ECFS_ARCHIVE_RELPATH_HARPOUTPUT"
-        )
+        self.templates_path = str(TEMPLATES_PATH)
+        self.ecfs_archive_relpath_harpoutput = "wtf"
         self.set_params = os.path.join(
-            self.tactusverify_path,
-            "templates",
+            self.templates_path,
             "set_params_eps.R" if self.eps else "set_params_det.R",
         )
         self._validate_parameters_in_set_params()
@@ -222,10 +194,35 @@ class ConfigHarpverify:
         return value
 
     def _configured_path(self, key):
-        value = self._required_setting(key)
-        if not isinstance(value, str):
-            raise ValueError(f"{key} must be a filesystem path; got {value!r}")
+        value = self.platform.substitute(self.config.get(key))
         return os.path.abspath(os.path.expanduser(value))
+
+    def _install_oper_harp_verif(self):
+        """Resolve the oper-harp-verif checkout location, fetching it if absent.
+
+        The settings are read from the ``[oper-harp-verif]`` config section,
+        which must provide ``path``, ``url`` and ``version``.
+
+        Returns:
+            str: Path to the oper-harp-verif directory.
+
+        Raises:
+            ValueError: If any of the required settings is missing.
+            subprocess.CalledProcessError: If git clone or checkout fails.
+        """
+        path = self._required_setting("oper-harp-verif.path")
+        url = self._required_setting("oper-harp-verif.url")
+        version = self._required_setting("oper-harp-verif.version")
+
+        if os.path.isdir(path):
+            return path
+
+        unix_group = self.platform.get_platform_value("unix_group")
+        parent_dir = os.path.dirname(path) or path
+        tactusmakedirs(parent_dir, unixgroup=unix_group)
+        subprocess.run(["git", "clone", url, path], check=True)
+        subprocess.run(["git", "-C", path, "checkout", version], check=True)
+        return path
 
     def _positive_integer_setting(self, key):
         value = self._required_setting(key)
@@ -325,27 +322,47 @@ class ConfigHarpverify:
 
     @staticmethod
     def _duration_to_hours(value):
-        """Convert an ISO day/hour duration to whole hours."""
+        """Convert an ISO 8601 duration to a whole number of hours."""
         if not isinstance(value, str):
-            raise ValueError(f"Forecast duration must be a string; got {value!r}")
-        match = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?)?", value)
-        if (
-            not match
-            or not any(match.groups())
-            or value.endswith("T")
-        ):
             raise ValueError(
-                "Forecast duration must contain whole days and/or hours; "
+                f"{value} must be an ISO 8601 duration string; got {value!r}"
+            )
+        match = re.fullmatch(
+            r"P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?"
+            r"(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?",
+            value,
+        )
+        if not match or not any(match.groups()):
+            raise ValueError(
+                f"{value} must be an ISO 8601 duration such as P1DT12H; "
                 f"got {value!r}"
             )
-        days, hours = (int(part or 0) for part in match.groups())
-        return days * 24 + hours
-
-    def _reference_paths(self, all_reference_names, selected_reference_names):
-        """Map configured reference names to their source FCTABLES directories."""
-        paths = self.platform.get_value(
-            "submission.tactusharpverif_group.ENV.REFERENCE_MODEL_PATHS"
+        if "T" in value and not any(match.group(5, 6, 7)):
+            raise ValueError(
+                f"{value} has an empty time part in the duration; "
+                f"got {value!r}"
+            )
+        if match.group(1) or match.group(2):
+            raise ValueError(
+                f"{value} must not contain years or months, which cannot be "
+                f"converted to a fixed number of hours; got {value!r}"
+            )
+        years, months, weeks, days, hours, minutes, seconds = (
+            int(part or 0) for part in match.groups()
         )
+        total_seconds = (
+            (days + weeks * 7) * 86400 + hours * 3600 + minutes * 60 + seconds
+        )
+        if total_seconds % 3600:
+            raise ValueError(
+                f"{value} must be representable as a whole number of hours; "
+                f"got {value!r}"
+            )
+        return total_seconds // 3600
+
+    def _reference_paths(self, reference_models, selected_reference_names):
+        """Map configured reference names to their source FCTABLES directories."""
+        paths = list(reference_models.values())
         if not paths:
             paths = [
                 self._required_setting(
@@ -354,7 +371,7 @@ class ConfigHarpverify:
             ]
         if not isinstance(paths, (list, tuple)) or len(paths) not in (
             1,
-            len(all_reference_names),
+            len(paths),
         ):
             raise ValueError(
                 "REFERENCE_MODEL_PATHS must contain one shared root or one root per "
@@ -362,7 +379,7 @@ class ConfigHarpverify:
             )
 
         reference_paths = {}
-        for index, name in enumerate(all_reference_names):
+        for index, name in enumerate(reference_models.keys()):
             if name not in selected_reference_names:
                 continue
             root = paths[0] if len(paths) == 1 else paths[index]
@@ -385,7 +402,7 @@ class ConfigHarpverify:
     def write_config_yml(self, write=True):
         """Load the selected HARP template and populate this run's paths and dates."""
         template_name = "tactus_conf_eps.yml" if self.eps else "tactus_conf_det.yml"
-        config_template = os.path.join(self.tactusverify_path, "templates", template_name)
+        config_template = os.path.join(self.templates_path, template_name)
         if not os.path.isfile(config_template):
             raise FileNotFoundError(f"HARP configuration template not found: {config_template}")
 
@@ -398,7 +415,14 @@ class ConfigHarpverify:
             raise ValueError(f"Invalid HARP configuration template: {config_template}")
 
         # HARP consumes model lists in reference-first order, with the experiment last.
-        exp_args["verif"]["fcst_model"] = list(self.ref_name) + [self.experiment_name]
+        experiments = list(self.ref_name) # + [self.experiment_name]
+        paths = [self.reference_models[x] for x in self.ref_name]
+
+        #self.platform.add_macro({"YYYY": "{YYYY}", "MM": "{MM}", "HH": "{HH}"})
+        #sqlite_template = self.config["extractsqlite.sqlite_template"].replace("PP", "parameter")
+        #paths.append(os.path.join(self._required_setting("extractsqlite.sqlite_path"),sqlite_template))
+
+        exp_args["verif"]["fcst_model"] = experiments
         exp_args["verif"]["project_name"] = [self.case]
         exp_args["verif"]["lead_time"] = (
             f"seq(0,{self.forecast_range_nr},{self.obs_step})"
@@ -410,14 +434,13 @@ class ConfigHarpverify:
         exp_args["post"]["plot_output"] = [
             os.path.join(self.home, self.case, self.pngs_path)
         ]
-        exp_args["verif"]["fcst_path"] = [
-            os.path.join(self.home, "FCTABLES", self.case)
-        ]
+        exp_args["verif"]["fcst_path"] = ""
+        exp_args["verif"]["fcst_template"] = paths
         exp_args["scorecards"]["ref_model"] = [self.ref_name[0]]
         exp_args["scorecards"]["fcst_model"] = [self.experiment_name]
         if write:
             self.save_yaml(self.config_yaml_filename, exp_args)
-            logger.info("Wrote HARP configuration to %s", self.config_yaml_filename)
+            logger.info("Wrote HARP configuration to {}", self.config_yaml_filename)
         return self.config_yaml_filename, exp_args
 
     @staticmethod
@@ -470,7 +493,7 @@ class ConfigHarpverify:
             )
             if check.returncode == 1:
                 subprocess.run(["emkdir", "-p", ec_target_dir], check=True)
-                logger.info("Created ECFS directory %s", ec_target_dir)
+                logger.info("Created ECFS directory {}", ec_target_dir)
             elif check.returncode != 0:
                 raise subprocess.CalledProcessError(
                     check.returncode, check.args, check.stdout, check.stderr
@@ -486,7 +509,7 @@ class ConfigHarpverify:
         if copied_files == 0:
             raise FileNotFoundError(f"No files found to archive under {origin_path}")
         logger.info(
-            "Archived %d files from %s to %s",
+            "Archived {} files from {} to {}",
             copied_files,
             origin_path,
             ec_base_path,

@@ -1,44 +1,64 @@
-[general.plugin_registry.plugins]
-  tactusharpverif = "/perm/sp3c/harmonie_release/"
+[general]
+  case = "test_verif3"
+
 [suite_control]
   suite_definition = "tactusharpverifSuiteDefinition"
-[submission]
-  submit_types = ["background_vm", "background_hpc", "parallel", "gnu", "serial", "tactusharpverif_group"]
 
-[submission.tactusharpverif_group]
-  SCHOST = "hpc"                             # Refers to the submission group in troika
+[harpverif]
+  parameters_sfc = ["T2m","RH2m","Q2m","S10m","D10m","Pmsl","CCtot","Pcp","AccPcp1h","Gmax","AccPcp3h","AccPcp6h","AccPcp12h","AccPcp24h"]
+  parameters_ua = ["Z","T","Q","D","S","RH"]
+  parallel = true
+  obs_step="PT3H" # Positive whole-hour observation interval (ISO 8601 duration) used to construct HARP lead times
+  verif_home= "@CASEDIR@/tactus_harp_output" # Writable root for generated configs, linked FCTABLES, RDS and plots
+  obstables_path="/hpcperm/snh02/DE_Verification/merged_obstables_allsources/"
+
+[harpverif.experiments]
+  "CY50t2_AROME_SMHI_20261120_00" = "/scratch/snh/tactus/{fcst_model}/archive/sqlite/FCTABLE/{fcst_model}/{YYYY}/{MM}/mbr000/FCTABLE_{parameter}_{YYYY}{MM}_{HH}.sqlite"
+  "CY50t2_ALARO_SMHI_20261120_00" = "/scratch/snh/tactus/{fcst_model}/archive/sqlite/FCTABLE/{fcst_model}/{YYYY}/{MM}/mbr000/FCTABLE_{parameter}_{YYYY}{MM}_{HH}.sqlite"
+  "CY50t2_HARMONIE_AROME_SMHI_20261120_00" = "/scratch/snh/tactus/{fcst_model}/archive/sqlite/FCTABLE/{fcst_model}/{YYYY}/{MM}/mbr000/FCTABLE_{parameter}_{YYYY}{MM}_{HH}.sqlite"
+  "IFS" = "/scratch/snh02/DE_Verification/REF_FCTABLES/{fcst_model}/{YYYY}/{MM}/FCTABLE_{parameter}_{YYYY}{MM}_{HH}.sqlite"
+
+[oper-harp-verif]
+  path = "@HARPVERIF.VERIF_HOME@/oper-harp-verif" # Location of the HARP verification scripts checkout
+  url = "git@github.com:harphub/oper-harp-verif.git" # Repository cloned when path does not exist
+  version = "master" # Branch or tag checked out after cloning
+
+[archiving.harpverif]
+
+[archiving.harpverif.compress]
+
+[archiving.harpverif.compress.png]
+  active = true
+  inpath = "@HARPVERIF.VERIF_HOME@/@CASE@/PNGs/@CASE@/@YMD_START@@HH_START@-@YMD_END@@HH_END@"
+  outpath = "@HARPVERIF.VERIF_HOME@/@CASE@"
+  pattern = "*"
+  tarname = "PNG_@YMD_START@@HH_START@-@YMD_END@@HH_END@.tar.gz"
+
+[archiving.harpverif.compress.rds]
+  active = true
+  inpath = "/@HARPVERIF.VERIF_HOME@/@CASE@/RDSs/@CASE@"
+  outpath = "@HARPVERIF.VERIF_HOME@/@CASE@"
+  pattern = "*"
+  tarname = "RDS_@YMD_START@@HH_START@-@YMD_END@@HH_END@.tar.gz"
+
+[archiving.harpverif.ecfs.verif]
+  active = true
+  inpath = "@HARPVERIF.VERIF_HOME@/@CASE@"
+  outpath = "verif"
+  pattern = "*.tar.gz"
+
+[submission.types.tactusharpverif_group]
   tasks = ["LinkOBSFCTABLES", "Verification", "Filesave"]
+  SCHOST = "hpc"         
   WRAPPER = ""
-  delay = "PT36H"  # Wait after forecast end for observations and references to become available.
-  PARAMETERS_SFC = ["T2m","RH2m","Q2m","S10m","D10m","Pmsl","CCtot","Pcp","AccPcp1h","Gmax","AccPcp3h","AccPcp6h","AccPcp12h","AccPcp24h"]
-  PARAMETERS_UA = ["Z","T","Q","D","S","RH"]
-  PARALLEL = true  # Run one HARP process per parameter; false preserves serial verification.
-  use_Renv = false  # Set false to activate HARP through the configured R module command.
 
-[submission.tactusharpverif_group.BATCH]
+[submission.types.tactusharpverif_group.BATCH]
   NAME = "#SBATCH --job-name=@TASK_NAME@"
   NODES = "#SBATCH --nodes=1"
   NTASKS = "#SBATCH --ntasks=1"
-  WALLTIME = "#SBATCH --time=01:05:00"
+  WALLTIME = "#SBATCH --time=03:00:00"
 
-[submission.tactusharpverif_group.ENV]
-  HARPSCRIPTS_HOME = "/ec/res4/hpcperm/sp3c/DE_Verification/verif_tools/oper-harp-verif/" # Must contain verification/point_verif.R
-  VERIF_HOME= "/perm/sp3c/harmonie_release/tactusharpverif/tactus_harp_output/" # Writable root for generated configs, linked FCTABLES, RDS and plots
-  REF_SQLITES="/ec/res4/scratch/snh02/DE_Verification/REF_FCTABLES/" # Shared parent directory, used if REFERENCE_MODEL_PATHS is not set
-  OBSTABLES_PATH="/ec/res4/hpcperm/snh02/DE_Verification/merged_obstables_allsources/"
-  REFERENCE_MODEL_NAMES=["GDT_iekm","IFS","IFSENS"] # ENS-named references are selected for ensemble runs; others for deterministic runs
-  REFERENCE_MODEL_PATHS=["/ec/res4/scratch/snh02/DE_Verification/REF_FCTABLES/"] # Shared parent, or one parent per name in REFERENCE_MODEL_NAMES
-  OBS_STEP=3 # Positive whole-hour observation interval used to construct HARP lead times
-  Renv_conf="/perm/sp3c/harmonie_release/tactusharpverif/renv_harp/Setenv"  # Shell script that activates the HARP R environment
-  R_module_load="module use /perm/acrd/apps/modulefiles && module load harp"
-  ECFS_ARCHIVE_RELPATH_HARPOUTPUT="tactus/harp_outputs/cases/" # Relative ECFS destination for this case's RDS and PNG outputs
-
-[submission.tactusharpverif_group.MODULES]
+[submission.types.tactusharpverif_group.MODULES]
   ECFLOW = ["load", "ecflow"]
-
-[submission.task_exceptions.LinkOBSFCTABLES.BATCH]
-  WALLTIME = "#SBATCH --time=03:00:00"
-[submission.task_exceptions.Verification.BATCH]
-  WALLTIME = "#SBATCH --time=03:00:00"
-[submission.task_exceptions.Filesave.BATCH]
-  WALLTIME = "#SBATCH --time=03:00:00"
+  MODULE1 = ["use", "/perm/acrd/apps/modulefiles"]
+  MODULE2 = ["load", "harp"]
