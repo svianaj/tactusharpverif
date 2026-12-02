@@ -1,5 +1,5 @@
 [general]
-  case = "test_verif3"
+  case = "test_verif_samuel"
 
 [suite_control]
   suite_definition = "tactusharpverifSuiteDefinition"
@@ -11,6 +11,12 @@
   obs_step="PT3H" # Positive whole-hour observation interval (ISO 8601 duration) used to construct HARP lead times
   verif_home= "@CASEDIR@/tactus_harp_output" # Writable root for generated configs, linked FCTABLES, RDS and plots
   obstables_path="/hpcperm/snh02/DE_Verification/merged_obstables_allsources/"
+
+[general.times]
+  cycle_length = "PT24H"
+  end = "2026-11-25T00:00:00Z"
+  forecast_range = "PT36H"
+  start = "2026-11-20T00:00:00Z"
 
 [harpverif.experiments]
   "CY50t2_AROME_SMHI_20261120_00" = "/scratch/snh/tactus/{fcst_model}/archive/sqlite/FCTABLE/{fcst_model}/{YYYY}/{MM}/mbr000/FCTABLE_{parameter}_{YYYY}{MM}_{HH}.sqlite"
@@ -48,7 +54,7 @@
   pattern = "*.tar.gz"
 
 [submission.types.tactusharpverif_group]
-  tasks = ["LinkOBSFCTABLES", "Verification", "Filesave"]
+  tasks = ["Verification", "Filesave"]
   SCHOST = "hpc"         
   WRAPPER = ""
 
