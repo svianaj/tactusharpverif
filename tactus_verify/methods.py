@@ -417,9 +417,9 @@ class ConfigHarpverify:
         ):
             raise ValueError(f"Invalid HARP configuration template: {config_template}")
 
-        # HARP consumes model lists in reference-first order, with the experiment last.
-        experiments = list(self.ref_name) # + [self.experiment_name]
-        paths = [self.reference_models[x] for x in self.ref_name]
+        # Keep fcst_model and fcst_template aligned with every configured model.
+        experiments = list(self.reference_models)
+        paths = [self.reference_models[name] for name in experiments]
 
         #self.platform.add_macro({"YYYY": "{YYYY}", "MM": "{MM}", "HH": "{HH}"})
         #sqlite_template = self.config["extractsqlite.sqlite_template"].replace("PP", "parameter")
