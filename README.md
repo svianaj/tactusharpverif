@@ -31,20 +31,20 @@ archiving fails the corresponding task rather than being treated as success.
 1. Operational HARP scripts. The plugin looks for them in [oper-harp-verif.path]. If it cannot find them, it clones the 
    [oper-harp-verif](https://github.com/harphub/oper-harp-verif) repo there (currently, the latest version of the main branch).
  
-2. HARP installation. Currently two options available:
-      2.2 Make use of a pre-generated harp module. Currently this is the recommended procedure, only available for ATOS): See MODULE1 & MODULE2 in [submission.types.tactusharpverif_group.MODULES]
-      2.1 Custom HARP installation.
-   - An isolated `renv`installation can be created by using `renv_harp/isolated_install.sh`; on ATOS, it can be sent as a job to the queue. The
-   generated `Setenv` file is then referenced by the plugin configuration and sourced before starting harp scripts. This is activated by setting use_Renv = true in tactusharpverify_plugin.toml, which will source the Setenv file.
-   - Alternatively, install HARP (version 0.2.2 or newer) and the extra packages used by the operational scripts, including `here`, `argparse`, `pracma`,
-   `pals`, `shinyWidgets`, `cowplot`, `scico`, and `sf`, and make them available
-   through the configured R modules.
+2. HARP installation. On ATOS, the recommended option is the pre-generated
+   HARP system module configured in
+   `submission.types.tactusharpverif_group.MODULES`. Alternatively, install
+   HARP (version 0.2.2 or newer) and the extra packages used by the operational
+   scripts, including `here`, `argparse`, `pracma`, `pals`, `shinyWidgets`,
+   `cowplot`, `scico`, and `sf`, and make them available in the R environment
+   used by the tasks and visualization apps.
 
 4. Configure the plugin settings in
    [`tactusharpverif_plugin.toml`](./tactusharpverif_plugin.toml). In particular:
    - `general.case` : A name for the verification exercise. Results will be stored in a folder with this name.
    - `harpverif.verif_home` : Writable root for generated configs, linked FCTABLES, RDS and plots
-   - `harpverif.reference` determines which of the models in [harpverif.experiments] is used as a reference (for scorecards). If a list is provided, the name containing `ENS` is selected for ensemble runs, while the other is selected for deterministic runs. At least one suitable reference is required.
+   - `harpverif.reference_model` selects a model name from `harpverif.experiments` for `scorecards.ref_model`.
+   - `harpverif.fcst_type` selects the HARP configuration template and parameter-scaling file: use `"det"` for deterministic verification or `"eps"` for ensemble verification.
    - `harpverif.obs_step` must be a positive whole-hour interval, and the forecast range must be divisible by it so the generated lead-time sequence reaches the forecast end.
    - `harpverif.parameters_sfc` and `harpverif.parameters_ua`: list of surface and upper-air HARP
      parameters to verify. Surface parameters must be non-empty; upper-air may
@@ -118,10 +118,11 @@ python3 /path/to/tactusharpverif/visualize_verification.py
 The script reads `harpverif.verif_home` and `oper-harp-verif.path` from the plugin
 [`tactusharpverif_plugin.toml`](./tactusharpverif_plugin.toml) by default;
 environment variables and the `--verif-home` / `--harpscripts-home` options
-override those values.
-It also activates the configured R installation before launching either app:
-with `use_Renv = true`, it sources `ENV.Renv_conf`; with `use_Renv = false`, it
-runs `ENV.R_module_load`.
+override those values. It expands `@CASEDIR@` using `$CASEDIR` when set, or the
+current working directory otherwise; `--case-dir` can override that location.
+Before launching the apps, it runs the system module commands configured under
+`submission.types.tactusharpverif_group.MODULES`, including the configured HARP
+module.
 
 The script starts the interactive RDS app on port `9999` and the PNG app on
 port `9998`. In the ATOS virtual desktop, open Firefox and visit the two URLs
@@ -131,8 +132,8 @@ with the ATOS host running the apps if `HOST` is unset. Ports can be changed
 with `--dynamic-port PORT` and
 `--static-port PORT`; the script checks that the selected ports are distinct
 and available. Both apps start browsing at `VERIF_HOME`, so no case name is
-required. The script can also receive `--verif-home PATH` and
-`--harpscripts-home PATH` instead of the environment variables or TOML values.
+required. The script can also receive `--verif-home PATH`, `--harpscripts-home PATH`,
+and `--case-dir PATH` instead of the environment variables or TOML values.
 
 App output is logged to `VERIF_HOME/dynamicapp.log` and
 `VERIF_HOME/visapp.log`. Keep the ATOS session available while using the apps.

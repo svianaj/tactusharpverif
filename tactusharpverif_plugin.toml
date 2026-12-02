@@ -9,8 +9,10 @@
   parameters_ua = ["Z","T","Q","D","S","RH"]
   parallel = true
   obs_step="PT3H" # Positive whole-hour observation interval (ISO 8601 duration) used to construct HARP lead times
+  fcst_type = "det" # "det" or "eps"
   verif_home= "@CASEDIR@/tactus_harp_output" # Writable root for generated configs, linked FCTABLES, RDS and plots
   obstables_path="/hpcperm/snh02/DE_Verification/merged_obstables_allsources/"
+  reference_model="IFS"
 
 [general.times]
   cycle_length = "PT24H"

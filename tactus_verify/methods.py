@@ -31,6 +31,13 @@ class ConfigHarpverify:
         self.harpscripts_home = self._install_oper_harp_verif()
 
         self.use_renv = False
+        fcst_type = self._required_setting("harpverif.fcst_type")
+        if not isinstance(fcst_type, str) or fcst_type not in {"det", "eps"}:
+            raise ValueError(
+                "harpverif.fcst_type must be 'det' or 'eps'; "
+                f"got {fcst_type!r}"
+            )
+        self.eps = fcst_type == "eps"
         self.obs_step = self._duration_to_hours(
             self.config.get("harpverif.obs_step", "PT3H")
         )
@@ -118,13 +125,6 @@ class ConfigHarpverify:
         self.startmm = start_datetime.strftime("%m")
         self.startdd = start_datetime.strftime("%d")
 
-        members = self.platform.get_value("eps.general.members")
-        if members is None:
-            members = []
-        if not isinstance(members, (list, tuple)):
-            raise ValueError("eps.general.members must be a list when set")
-        self.eps = len(members) > 1
-
         self.experiment_name = self._required_setting("extractsqlite.sqlite_model_name")
         if (
             not isinstance(self.experiment_name, str)
@@ -156,16 +156,19 @@ class ConfigHarpverify:
             raise ValueError("Reference model names must be simple, non-empty names")
         if len(set(reference_names)) != len(reference_names):
             raise ValueError("REFERENCE_MODEL_NAMES must not contain duplicates")
-        selected_references = [
-            name
-            for name in reference_names
-            if ("ENS" in name.upper()) == self.eps
-        ]
-        if not selected_references:
-            run_type = "ensemble" if self.eps else "deterministic"
-            raise ValueError(f"No {run_type} reference models are configured")
-        self.ref_name = selected_references
-        self.ref_paths = self._reference_paths(self.reference_models, selected_references)
+        self.reference_model = self._required_setting("harpverif.reference_model")
+        if not isinstance(self.reference_model, str):
+            raise ValueError("harpverif.reference_model must be a model name")
+        if self.reference_model not in self.reference_models:
+            raise ValueError(
+                "harpverif.reference_model must match a model in "
+                "harpverif.experiments; "
+                f"got {self.reference_model!r}"
+            )
+        self.ref_name = [self.reference_model]
+        self.ref_paths = self._reference_paths(
+            self.reference_models, self.ref_name
+        )
 
         self.rdss_path = "RDSs"
         self.pngs_path = "PNGs"
@@ -436,7 +439,7 @@ class ConfigHarpverify:
         ]
         exp_args["verif"]["fcst_path"] = ""
         exp_args["verif"]["fcst_template"] = paths
-        exp_args["scorecards"]["ref_model"] = [self.ref_name[0]]
+        exp_args["scorecards"]["ref_model"] = self.reference_model
         exp_args["scorecards"]["fcst_model"] = [self.experiment_name]
         if write:
             self.save_yaml(self.config_yaml_filename, exp_args)

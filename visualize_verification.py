@@ -3,6 +3,7 @@
 
 import argparse
 import os
+import re
 import shlex
 import shutil
 import socket
@@ -42,6 +43,10 @@ def parse_args():
         help="HARP scripts root (overrides $HARPSCRIPTS_HOME and plugin TOML).",
     )
     parser.add_argument(
+        "--case-dir",
+        help="Directory substituted for @CASEDIR@ (overrides $CASEDIR and cwd).",
+    )
+    parser.add_argument(
         "--config",
         type=Path,
         default=PLUGIN_CONFIG,
@@ -67,8 +72,34 @@ def fail(message):
     raise SystemExit(1)
 
 
+def _config_table(config, key, parent=None):
+    """Return a TOML table, failing clearly when a setting has the wrong type."""
+    value = config.get(key, {})
+    if not isinstance(value, dict):
+        prefix = f"{parent}." if parent else ""
+        fail(f"plugin TOML setting [{prefix}{key}] must be a table")
+    return value
+
+
+def _configured_path(value, setting, case_dir, verif_home=None):
+    """Expand the Tactus path macros used by the plugin TOML."""
+    if not isinstance(value, str) or not value.strip():
+        fail(f"plugin TOML setting {setting} must be a non-empty path")
+
+    def replace_macro(match):
+        macro = match.group(1)
+        if macro == "CASEDIR":
+            return str(case_dir)
+        if macro == "HARPVERIF.VERIF_HOME" and verif_home is not None:
+            return str(verif_home)
+        fail(f"cannot resolve @{macro}@ in plugin TOML setting {setting}")
+
+    expanded = re.sub(r"@([^@]+)@", replace_macro, value)
+    return Path(expanded).expanduser().resolve()
+
+
 def configured_settings(args):
-    """Resolve paths and R activation settings from the plugin configuration."""
+    """Resolve output paths and system module commands from the plugin config."""
     verif_home = args.verif_home or os.environ.get("VERIF_HOME")
     harpscripts_home = args.harpscripts_home or os.environ.get("HARPSCRIPTS_HOME")
     if tomllib is None:
@@ -87,56 +118,63 @@ def configured_settings(args):
     except ValueError as error:
         fail(f"invalid plugin TOML {config_path}: {error}")
 
-    submission_config = config.get("submission", {})
-    if not isinstance(submission_config, dict):
-        fail("plugin TOML setting [submission] must be a table")
-    group_config = submission_config.get("tactusharpverif_group", {})
-    if not isinstance(group_config, dict):
-        fail("plugin TOML setting [submission.tactusharpverif_group] must be a table")
-    env_config = group_config.get("ENV", {})
-    if not isinstance(env_config, dict):
-        fail(
-            "plugin TOML setting [submission.tactusharpverif_group.ENV] "
-            "must be a table"
-        )
-    verif_home = verif_home or env_config.get("VERIF_HOME")
-    harpscripts_home = harpscripts_home or env_config.get("HARPSCRIPTS_HOME")
-    if verif_home is not None and not isinstance(verif_home, str):
-        fail("VERIF_HOME in the plugin TOML must be a string path")
-    if harpscripts_home is not None and not isinstance(harpscripts_home, str):
-        fail("HARPSCRIPTS_HOME in the plugin TOML must be a string path")
+    harpverif_config = _config_table(config, "harpverif")
+    oper_harp_config = _config_table(config, "oper-harp-verif")
+    verif_home = verif_home or harpverif_config.get("verif_home")
+    harpscripts_home = harpscripts_home or oper_harp_config.get("path")
     if not verif_home:
         fail(
             "set VERIF_HOME, pass --verif-home, or configure "
-            "VERIF_HOME in the plugin TOML"
+            "harpverif.verif_home in the plugin TOML"
         )
     if not harpscripts_home:
         fail(
             "set HARPSCRIPTS_HOME, pass --harpscripts-home, or configure "
-            "HARPSCRIPTS_HOME in the plugin TOML"
+            "oper-harp-verif.path in the plugin TOML"
         )
 
-    use_renv = group_config.get("use_Renv")
-    if not isinstance(use_renv, bool):
-        fail(
-            "plugin TOML setting submission.tactusharpverif_group.use_Renv "
-            "must be true or false"
-        )
-    if use_renv:
-        renv_conf = env_config.get("Renv_conf")
-        if not isinstance(renv_conf, str) or not renv_conf.strip():
-            fail("plugin TOML must set ENV.Renv_conf when use_Renv is true")
-        renv_conf_path = Path(renv_conf).expanduser().resolve()
-        if not renv_conf_path.is_file():
-            fail(f"R environment activation script not found: {renv_conf_path}")
-        activation = f"source {shlex.quote(str(renv_conf_path))}"
-    else:
-        module_load = env_config.get("R_module_load")
-        if not isinstance(module_load, str) or not module_load.strip():
-            fail("plugin TOML must set ENV.R_module_load when use_Renv is false")
-        activation = module_load
+    case_dir = Path(
+        args.case_dir or os.environ.get("CASEDIR") or os.getcwd()
+    ).expanduser().resolve()
+    verif_home = _configured_path(
+        verif_home, "harpverif.verif_home", case_dir
+    )
+    harpscripts_home = _configured_path(
+        harpscripts_home,
+        "oper-harp-verif.path",
+        case_dir,
+        verif_home=verif_home,
+    )
 
-    return verif_home, harpscripts_home, activation
+    submission_config = _config_table(config, "submission")
+    types_config = _config_table(
+        submission_config, "types", parent="submission"
+    )
+    group_config = _config_table(
+        types_config,
+        "tactusharpverif_group",
+        parent="submission.types",
+    )
+    modules_config = _config_table(
+        group_config,
+        "MODULES",
+        parent="submission.types.tactusharpverif_group",
+    )
+    module_commands = []
+    for name, command in modules_config.items():
+        if (
+            not isinstance(command, list)
+            or not command
+            or any(not isinstance(part, str) or not part for part in command)
+        ):
+            fail(
+                "plugin TOML setting "
+                f"submission.types.tactusharpverif_group.MODULES.{name} "
+                "must be a non-empty list of strings"
+            )
+        module_commands.append("module " + shlex.join(command))
+
+    return str(verif_home), str(harpscripts_home), module_commands
 
 
 def available_port(port):
@@ -194,7 +232,7 @@ def wait_until_ready(apps):
 
 def main():
     args = parse_args()
-    configured_verif_home, configured_harpscripts_home, activation = (
+    configured_verif_home, configured_harpscripts_home, module_commands = (
         configured_settings(args)
     )
     verif_home = Path(configured_verif_home).expanduser().resolve()
@@ -205,10 +243,7 @@ def main():
         fail(f"HARPSCRIPTS_HOME is not a directory: {harpscripts_home}")
     bash = shutil.which("bash")
     if bash is None:
-        fail(
-            "bash was not found on PATH; it is required to activate the "
-            "configured R environment"
-        )
+        fail("bash was not found on PATH; it is required to load system modules")
 
     visualization_dir = harpscripts_home / "visualization"
     dynamic_launcher = visualization_dir / "launch_dynamicapp_atos.R"
@@ -252,9 +287,12 @@ def main():
     apps = []
     try:
         for name, command, port, log_path in commands:
+            module_setup = " && ".join(module_commands)
+            if module_setup:
+                module_setup += " && "
             shell_command = (
                 f"cd -- {shlex.quote(str(harpscripts_home))} && "
-                f"{activation} && exec Rscript {shlex.join(command)}"
+                f"{module_setup}exec Rscript {shlex.join(command)}"
             )
             with log_path.open("w", encoding="utf-8") as log:
                 process = subprocess.Popen(
