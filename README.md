@@ -17,8 +17,8 @@ The `tactus` dependency is fetched over SSH (`git@github.com:ACCORD-NWP/tactus.g
 ## Usage
 
 ```bash
-tactus-verify -c mycase.toml                # merged config written to test.toml, suite started
-tactus-verify -c mycase.toml -o merged.toml # custom output file name
+tactus-verify -c tactusharpverif_plugin.toml                # merged config written to verify.toml, suite started
+tactus-verify -c tactusharpverif_plugin.toml -o myname.toml # custom output file name
 ```
 
 - `-c` (required): toml config file merged on top of the default tactus config.

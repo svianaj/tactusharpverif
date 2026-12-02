@@ -36,8 +36,6 @@ from .plugin import PLUGIN_NAME, PLUGIN_PATH, plugin_registry_modifs
 # Enable the tactus logger (normally done by tactus.__main__ on import)
 logger.enable(GeneralConstants.PACKAGE_NAME)
 
-DEFAULT_OUTPUT = "test.toml"
-
 
 def build_tactus_argv(config_file: Path, output_file: str, extra_args=None) -> list:
     """Build the argv representing the tactus 'case' command to run.
@@ -144,7 +142,7 @@ def main(argv=None):
         "-o",
         "--output",
         dest="output_file",
-        default=DEFAULT_OUTPUT,
+        default="verify.toml",
         metavar="FILENAME",
         help=(
             "Output file for the merged config (default: %(default)s). "

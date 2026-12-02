@@ -28,19 +28,17 @@ class ConfigHarpverify:
 
         self.home = self._configured_path("harpverif.verif_home")
         self.obstables_path = self._configured_path("harpverif.obstables_path")
-        self.harpscripts_home = self.platform.substitute(
-                self.config.get("harpverif.harpscript_home", f"{self.home}/oper-harp-verif")
-        )
-        if not os.path.isdir(self.harpscripts_home):
-            unix_group = self.platform.get_platform_value("unix_group")
-            tactusmakedirs(self.home, unixgroup=unix_group)
-            os.chdir(self.home)
-            os.system("git clone git@github.com:uandrae/oper-harp-verif.git")
-            os.chdir("oper-harp-verif")
-            os.system("git checkout feature/strip_data")
+        self.harpscripts_home = self._install_oper_harp_verif()
 
         self.use_renv = False
-        self.obs_step = self.config.get("harpverif.obs_step","PT3H")
+        self.obs_step = self._duration_to_hours(
+            self.config.get("harpverif.obs_step", "PT3H")
+        )
+        if self.obs_step <= 0:
+            raise ValueError(
+                "harpverif.obs_step must be a positive whole-hour duration; "
+                f"got {self.obs_step} hour(s)"
+            )
         self.surface_parameters = self.config.get("harpverif.parameters_sfc")
         self.upper_air_parameters = self.config.get("harpverif.parameters_ua",[])
         overlap = set(self.surface_parameters) & set(self.upper_air_parameters)
@@ -103,7 +101,7 @@ class ConfigHarpverify:
             self.forecast_range = self._required_setting(
                 "general.times.forecast_range"
             )
-            self.forecast_range_nr = self._duration_to_hours(self.forecast_range)
+            self.forecast_range_nr = self._duration_to_hours( self.forecast_range)
             if self.forecast_range_nr < 0:
                 raise ValueError("general.times.forecast_range must not be negative")
             end_datetime = start_datetime + timedelta(hours=self.forecast_range_nr)
@@ -198,6 +196,33 @@ class ConfigHarpverify:
     def _configured_path(self, key):
         value = self.platform.substitute(self.config.get(key))
         return os.path.abspath(os.path.expanduser(value))
+
+    def _install_oper_harp_verif(self):
+        """Resolve the oper-harp-verif checkout location, fetching it if absent.
+
+        The settings are read from the ``[oper-harp-verif]`` config section,
+        which must provide ``path``, ``url`` and ``version``.
+
+        Returns:
+            str: Path to the oper-harp-verif directory.
+
+        Raises:
+            ValueError: If any of the required settings is missing.
+            subprocess.CalledProcessError: If git clone or checkout fails.
+        """
+        path = self._required_setting("oper-harp-verif.path")
+        url = self._required_setting("oper-harp-verif.url")
+        version = self._required_setting("oper-harp-verif.version")
+
+        if os.path.isdir(path):
+            return path
+
+        unix_group = self.platform.get_platform_value("unix_group")
+        parent_dir = os.path.dirname(path) or path
+        tactusmakedirs(parent_dir, unixgroup=unix_group)
+        subprocess.run(["git", "clone", url, path], check=True)
+        subprocess.run(["git", "-C", path, "checkout", version], check=True)
+        return path
 
     def _positive_integer_setting(self, key):
         value = self._required_setting(key)
@@ -297,21 +322,43 @@ class ConfigHarpverify:
 
     @staticmethod
     def _duration_to_hours(value):
-        """Convert an ISO day/hour duration to whole hours."""
+        """Convert an ISO 8601 duration to a whole number of hours."""
         if not isinstance(value, str):
-            raise ValueError(f"Forecast duration must be a string; got {value!r}")
-        match = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?)?", value)
-        if (
-            not match
-            or not any(match.groups())
-            or value.endswith("T")
-        ):
             raise ValueError(
-                "Forecast duration must contain whole days and/or hours; "
+                f"{value} must be an ISO 8601 duration string; got {value!r}"
+            )
+        match = re.fullmatch(
+            r"P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?"
+            r"(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?",
+            value,
+        )
+        if not match or not any(match.groups()):
+            raise ValueError(
+                f"{value} must be an ISO 8601 duration such as P1DT12H; "
                 f"got {value!r}"
             )
-        days, hours = (int(part or 0) for part in match.groups())
-        return days * 24 + hours
+        if "T" in value and not any(match.group(5, 6, 7)):
+            raise ValueError(
+                f"{value} has an empty time part in the duration; "
+                f"got {value!r}"
+            )
+        if match.group(1) or match.group(2):
+            raise ValueError(
+                f"{value} must not contain years or months, which cannot be "
+                f"converted to a fixed number of hours; got {value!r}"
+            )
+        years, months, weeks, days, hours, minutes, seconds = (
+            int(part or 0) for part in match.groups()
+        )
+        total_seconds = (
+            (days + weeks * 7) * 86400 + hours * 3600 + minutes * 60 + seconds
+        )
+        if total_seconds % 3600:
+            raise ValueError(
+                f"{value} must be representable as a whole number of hours; "
+                f"got {value!r}"
+            )
+        return total_seconds // 3600
 
     def _reference_paths(self, reference_models, selected_reference_names):
         """Map configured reference names to their source FCTABLES directories."""
