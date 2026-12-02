@@ -1,5 +1,5 @@
 [general]
-  case = "test_verif_samuel"
+  case = "test_verif_samuel_updated"
 
 [suite_control]
   suite_definition = "tactusharpverifSuiteDefinition"

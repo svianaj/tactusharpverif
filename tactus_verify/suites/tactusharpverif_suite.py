@@ -58,24 +58,6 @@ class TactusharpverifSuiteDefinition(SuiteDefinition):
             self.suite,
             self.ecf_files,
         )
-
-        # Stage 1: expose experiment and reference FCTABLES to HARP after the delay.
-        linkobsfctables = EcflowSuiteTask(
-            "LinkOBSFCTABLES",
-            case_family,
-            self.config,
-            self.task_settings,
-            self.ecf_files,
-            input_template=python_template,
-        )
-        linkobsfctables.ecf_node.add_trigger(
-            f"(:ECF_JULIAN ge {delay_date_julian})"
-        )
-
-        # Stage 2: run HARP after all forecast tables are linked successfully.
-        verification_trigger = EcflowSuiteTriggers(
-            EcflowSuiteTrigger(linkobsfctables)
-        )
         if self.config_verif.parallel:
             verification_family = EcflowSuiteFamily(
                 "Verification",
@@ -106,8 +88,7 @@ class TactusharpverifSuiteDefinition(SuiteDefinition):
                     variables={
                         "TACTUS_TASK": "Verification",
                         "ARGS": f"parameter={parameter}",
-                    },
-                    trigger=verification_trigger,
+                    }
                 )
                 verification_tasks.append(verification_task)
             verification_complete = verification_tasks
@@ -118,8 +99,7 @@ class TactusharpverifSuiteDefinition(SuiteDefinition):
                 self.config,
                 self.task_settings,
                 self.ecf_files,
-                input_template=python_template,
-                trigger=verification_trigger,
+                input_template=python_template
             )
 
         # Stage 3: archive only after verification completes successfully.
