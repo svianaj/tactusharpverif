@@ -95,7 +95,16 @@ def _configured_path(value, setting, case_dir, verif_home=None):
         fail(f"cannot resolve @{macro}@ in plugin TOML setting {setting}")
 
     expanded = re.sub(r"@([^@]+)@", replace_macro, value)
-    return Path(expanded).expanduser().resolve()
+    expanded = os.path.expandvars(os.path.expanduser(expanded))
+    unresolved_variable = re.search(
+        r"\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[^}]+\})", expanded
+    )
+    if unresolved_variable:
+        fail(
+            f"environment variable {unresolved_variable.group(0)!r} in "
+            f"plugin TOML setting {setting} is not set"
+        )
+    return Path(expanded).resolve()
 
 
 def configured_settings(args):
@@ -133,9 +142,10 @@ def configured_settings(args):
             "oper-harp-verif.path in the plugin TOML"
         )
 
+    case_dir_value = args.case_dir or os.environ.get("CASEDIR") or os.getcwd()
     case_dir = Path(
-        args.case_dir or os.environ.get("CASEDIR") or os.getcwd()
-    ).expanduser().resolve()
+        os.path.expandvars(os.path.expanduser(case_dir_value))
+    ).resolve()
     verif_home = _configured_path(
         verif_home, "harpverif.verif_home", case_dir
     )

@@ -432,15 +432,14 @@ class ConfigHarpverify:
         )
         exp_args["verif"]["obs_path"] = [self.obstables_path]
         exp_args["verif"]["verif_path"] = [
-            os.path.join(self.home, self.case, self.rdss_path)
+            os.path.join(self.home, self.rdss_path)
         ]
         exp_args["post"]["plot_output"] = [
-            os.path.join(self.home, self.case, self.pngs_path)
+            os.path.join(self.home,/ self.pngs_path)
         ]
         exp_args["verif"]["fcst_path"] = ""
         exp_args["verif"]["fcst_template"] = paths
         exp_args["scorecards"]["ref_model"] = self.reference_model
-        exp_args["scorecards"]["fcst_model"] = [self.experiment_name]
         if write:
             self.save_yaml(self.config_yaml_filename, exp_args)
             logger.info("Wrote HARP configuration to {}", self.config_yaml_filename)

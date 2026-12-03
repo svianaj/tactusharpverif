@@ -1,5 +1,5 @@
 [general]
-  case = "test_verif_samuel_updated"
+  case = "test_verif_samuel_updated_one_more"
 
 [suite_control]
   suite_definition = "tactusharpverifSuiteDefinition"
@@ -10,7 +10,7 @@
   parallel = true
   obs_step="PT3H" # Positive whole-hour observation interval (ISO 8601 duration) used to construct HARP lead times
   fcst_type = "det" # "det" or "eps"
-  verif_home= "@CASEDIR@/tactus_harp_output" # Writable root for generated configs, linked FCTABLES, RDS and plots
+  verif_home= "@SCRATCH@/tactus_harp_output" # Writable root for generated configs, linked FCTABLES, RDS and plots
   obstables_path="/hpcperm/snh02/DE_Verification/merged_obstables_allsources/"
   reference_model="IFS"
 
@@ -37,14 +37,14 @@
 
 [archiving.harpverif.compress.png]
   active = true
-  inpath = "@HARPVERIF.VERIF_HOME@/@CASE@/PNGs/@CASE@/@YMD_START@@HH_START@-@YMD_END@@HH_END@"
+  inpath = "@HARPVERIF.VERIF_HOME@/PNGs/@CASE@/@YMD_START@@HH_START@-@YMD_END@@HH_END@"
   outpath = "@HARPVERIF.VERIF_HOME@/@CASE@"
   pattern = "*"
   tarname = "PNG_@YMD_START@@HH_START@-@YMD_END@@HH_END@.tar.gz"
 
 [archiving.harpverif.compress.rds]
   active = true
-  inpath = "/@HARPVERIF.VERIF_HOME@/@CASE@/RDSs/@CASE@"
+  inpath = "/@HARPVERIF.VERIF_HOME@/RDSs/@CASE@"
   outpath = "@HARPVERIF.VERIF_HOME@/@CASE@"
   pattern = "*"
   tarname = "RDS_@YMD_START@@HH_START@-@YMD_END@@HH_END@.tar.gz"
