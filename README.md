@@ -12,8 +12,8 @@ poetry install
 
 ## Quick start
 poetry shell
-poetry run tactus-verify -c tactusharpverif_plugin.toml
-This will launch an ecflow suite to verify the list of experiments specified in tactusharpverif_plugin.toml
+poetry run tactus-verify -c tactusharpverif.toml
+This will launch an ecflow suite to verify the list of experiments specified in tactusharpverif.toml
 
 ## Task description
 
@@ -28,7 +28,7 @@ archiving fails the corresponding task rather than being treated as success.
 
 ## Prerequisites
 
-1. Operational HARP scripts. The plugin looks for them in [oper-harp-verif.path]. If it cannot find them, it clones the 
+1. Operational HARP scripts. The package looks for them in [oper-harp-verif.path]. If it cannot find them, it clones the
    [oper-harp-verif](https://github.com/harphub/oper-harp-verif) repo there (currently, the latest version of the main branch).
  
 2. HARP installation. On ATOS, the recommended option is the pre-generated
@@ -39,8 +39,8 @@ archiving fails the corresponding task rather than being treated as success.
    `cowplot`, `scico`, and `sf`, and make them available in the R environment
    used by the tasks and visualization apps.
 
-4. Configure the plugin settings in
-   [`tactusharpverif_plugin.toml`](./tactusharpverif_plugin.toml). In particular:
+4. Configure the package settings in
+   [`tactusharpverif.toml`](./tactusharpverif.toml). In particular:
    - `general.case` : A name for the verification exercise. Results will be stored in a folder with this name.
    - `harpverif.verif_home` : Writable root for generated configs, linked FCTABLES, RDS and plots
    - `harpverif.times.start` and either `harpverif.times.end` or `harpverif.times.forecast_range` configure the verification period.
@@ -66,8 +66,8 @@ archiving fails the corresponding task rather than being treated as success.
 ## Usage
 
 ```bash
-tactus-verify -c tactusharpverif_plugin.toml                # merged config written to verify.toml, suite started
-tactus-verify -c tactusharpverif_plugin.toml -o myname.toml # custom output file name
+tactus-verify -c tactusharpverif.toml                # merged config written to verify.toml, suite started
+tactus-verify -c tactusharpverif.toml -o myname.toml # custom output file name
 ```
 
 - `-c` (required): toml config file merged on top of the default tactus config.
@@ -80,10 +80,11 @@ The default tactus config is resolved as: `$TACTUS_CONFIG_PATH`, else
 validation, host detection and ecflow suite start are all performed by tactus
 itself (equivalent to `tactus case -c <default> -o <out> -s <mycase.toml>`).
 
-## Tactus plug-in
+## Tactus integration
 
-The package registers itself as a tactus plug-in, so tactus finds the tasks in
-`tactus_verify/tasks` and the suite definitions in `tactus_verify/suites`:
+This package registers its tasks in `tactus_verify/tasks` and suite definitions
+in `tactus_verify/suites` with Tactus, so they are discovered when the suite is
+started:
 
 - `Verification`, `Filesave` (class names lowercased)
 - `tactusharpverifSuiteDefinition` (`suite_control.suite_definition`)
@@ -116,8 +117,8 @@ from an ATOS terminal:
 python3 /path/to/tactusharpverif/visualize_verification.py
 ```
 
-The script reads `harpverif.verif_home` and `oper-harp-verif.path` from the plugin
-[`tactusharpverif_plugin.toml`](./tactusharpverif_plugin.toml) by default;
+The script reads `harpverif.verif_home` and `oper-harp-verif.path` from the
+package configuration [`tactusharpverif.toml`](./tactusharpverif.toml) by default;
 environment variables and the `--verif-home` / `--harpscripts-home` options
 override those values. It expands `@CASEDIR@` using `$CASEDIR` when set, or the
 current working directory otherwise; `--case-dir` can override that location.

@@ -20,7 +20,7 @@ def _raise_walk_error(error):
 
 
 class ConfigHarpverify:
-    """Resolve and validate the Tactus and plugin settings used by a run."""
+    """Resolve and validate the Tactus package settings used by a run."""
 
     def __init__(self, config):
         self.config = config

@@ -1,11 +1,9 @@
-"""Tactus plug-in registration for the tactus-verify package.
+"""Tactus registration for task and suite discovery in the tactus-verify package.
 
-tactus discovers tasks and suites through the
-``general.plugin_registry.plugins`` config section, which maps a plug-in name
-to the directory *containing* the plug-in package: tactus then looks for
-``<path>/<name>/tasks`` and ``<path>/<name>/suites`` and imports modules as
-``<name>.tasks.*`` / ``<name>.suites.*``. The plug-in name therefore has to be
-the importable package name.
+Tactus discovers tasks and suites through the ``general.plugin_registry.plugins``
+config section, which maps an importable package name to the directory containing
+that package. Tactus then looks for ``<path>/<name>/tasks`` and
+``<path>/<name>/suites`` and imports the corresponding modules.
 """
 
 from pathlib import Path
@@ -17,7 +15,7 @@ TEMPLATES_PATH = PACKAGE_PATH / "templates"
 
 
 def plugin_registry_modifs() -> dict:
-    """Return the config modifs registering this package as a tactus plug-in.
+    """Return config changes for Tactus task and suite discovery.
 
     Returns:
         dict: Modification for the ``general.plugin_registry`` config section.

@@ -1,1 +1,1 @@
-"""Tactus tasks of the tactus-verify plug-in (discovered by tactus)."""
+"""Tactus tasks provided by the tactus-verify package."""

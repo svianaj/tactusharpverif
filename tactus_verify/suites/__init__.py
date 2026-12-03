@@ -1,1 +1,1 @@
-"""Tactus suite definitions of the tactus-verify plug-in (discovered by tactus)."""
+"""Tactus suite definitions provided by the tactus-verify package."""

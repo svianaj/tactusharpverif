@@ -12,9 +12,8 @@ validation, genesis metadata and loglevel setup) is replicated here, and the
 arguments are parsed with tactus' own argument parser so that any extra
 arguments keep being forwarded to the 'case' command.
 
-Before running the case, this package is registered as a tactus plug-in
-(general.plugin_registry) so that tactus discovers the tasks in
-tactus_verify/tasks and the suites in tactus_verify/suites.
+Before running the case, this package registers its tasks and suites with
+Tactus through the general.plugin_registry configuration.
 """
 
 import argparse
@@ -105,13 +104,10 @@ def run_case_command(tactus_argv: list):
         }
     )
 
-    # Register this package as a tactus plug-in so that tactus discovers the
-    # tasks in tactus_verify/tasks and the suites in tactus_verify/suites. The
+    # Register this package's tasks and suites with Tactus. The
     # user config file is merged on top of this by tactus' case_setup, hence an
     # explicit general.plugin_registry entry there still takes precedence.
-    logger.info(
-        "Registering plug-in {} from {}", PLUGIN_NAME, PLUGIN_PATH.as_posix()
-    )
+    logger.info("Registering Tactus package {} from {}", PLUGIN_NAME, PLUGIN_PATH.as_posix())
     config = config.copy(update=plugin_registry_modifs())
 
     return create_exp(args, config)

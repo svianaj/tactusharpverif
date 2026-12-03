@@ -27,7 +27,7 @@ except ModuleNotFoundError:
 DEFAULT_DYNAMIC_PORT = 9999
 DEFAULT_STATIC_PORT = 9998
 STARTUP_TIMEOUT = 60
-PLUGIN_CONFIG = Path(__file__).resolve().with_name("tactusharpverif_plugin.toml")
+DEFAULT_CONFIG = Path(__file__).resolve().with_name("tactusharpverif.toml")
 
 
 def parse_args():
@@ -36,11 +36,11 @@ def parse_args():
     )
     parser.add_argument(
         "--verif-home",
-        help="Verification output root (overrides $VERIF_HOME and plugin TOML).",
+        help="Verification output root (overrides $VERIF_HOME and the TOML config).",
     )
     parser.add_argument(
         "--harpscripts-home",
-        help="HARP scripts root (overrides $HARPSCRIPTS_HOME and plugin TOML).",
+        help="HARP scripts root (overrides $HARPSCRIPTS_HOME and the TOML config).",
     )
     parser.add_argument(
         "--case-dir",
@@ -49,8 +49,8 @@ def parse_args():
     parser.add_argument(
         "--config",
         type=Path,
-        default=PLUGIN_CONFIG,
-        help=f"Plugin TOML file (default: {PLUGIN_CONFIG}).",
+        default=DEFAULT_CONFIG,
+        help=f"TOML configuration file (default: {DEFAULT_CONFIG}).",
     )
     parser.add_argument(
         "--dynamic-port",
@@ -77,14 +77,14 @@ def _config_table(config, key, parent=None):
     value = config.get(key, {})
     if not isinstance(value, dict):
         prefix = f"{parent}." if parent else ""
-        fail(f"plugin TOML setting [{prefix}{key}] must be a table")
+        fail(f"TOML configuration setting [{prefix}{key}] must be a table")
     return value
 
 
 def _configured_path(value, setting, case_dir, verif_home=None):
-    """Expand the Tactus path macros used by the plugin TOML."""
+    """Expand the Tactus path macros used by the TOML configuration."""
     if not isinstance(value, str) or not value.strip():
-        fail(f"plugin TOML setting {setting} must be a non-empty path")
+        fail(f"TOML configuration setting {setting} must be a non-empty path")
 
     def replace_macro(match):
         macro = match.group(1)
@@ -97,10 +97,10 @@ def _configured_path(value, setting, case_dir, verif_home=None):
             if value:
                 return value
             fail(
-                f"environment variable {macro!r} in plugin TOML setting "
+                f"environment variable {macro!r} in TOML configuration setting "
                 f"{setting} is not set"
             )
-        fail(f"cannot resolve @{macro}@ in plugin TOML setting {setting}")
+        fail(f"cannot resolve @{macro}@ in TOML configuration setting {setting}")
 
     expanded = re.sub(r"@([^@]+)@", replace_macro, value)
     expanded = os.path.expandvars(os.path.expanduser(expanded))
@@ -110,18 +110,18 @@ def _configured_path(value, setting, case_dir, verif_home=None):
     if unresolved_variable:
         fail(
             f"environment variable {unresolved_variable.group(0)!r} in "
-            f"plugin TOML setting {setting} is not set"
+            f"TOML configuration setting {setting} is not set"
         )
     return Path(expanded).resolve()
 
 
 def configured_settings(args):
-    """Resolve output paths and system module commands from the plugin config."""
+    """Resolve output paths and system module commands from the TOML config."""
     verif_home = args.verif_home or os.environ.get("VERIF_HOME")
     harpscripts_home = args.harpscripts_home or os.environ.get("HARPSCRIPTS_HOME")
     if tomllib is None:
         fail(
-            "reading plugin TOML requires Python 3.11+ or the 'tomli'/'toml' "
+            "reading TOML configuration requires Python 3.11+ or the 'tomli'/'toml' "
             "package"
         )
 
@@ -129,11 +129,11 @@ def configured_settings(args):
     try:
         config_contents = config_path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as error:
-        fail(f"cannot read plugin TOML {config_path}: {error}")
+        fail(f"cannot read TOML configuration {config_path}: {error}")
     try:
         config = tomllib.loads(config_contents)
     except ValueError as error:
-        fail(f"invalid plugin TOML {config_path}: {error}")
+        fail(f"invalid TOML configuration {config_path}: {error}")
 
     harpverif_config = _config_table(config, "harpverif")
     oper_harp_config = _config_table(config, "oper-harp-verif")
@@ -142,12 +142,12 @@ def configured_settings(args):
     if not verif_home:
         fail(
             "set VERIF_HOME, pass --verif-home, or configure "
-            "harpverif.verif_home in the plugin TOML"
+            "harpverif.verif_home in the TOML configuration"
         )
     if not harpscripts_home:
         fail(
             "set HARPSCRIPTS_HOME, pass --harpscripts-home, or configure "
-            "oper-harp-verif.path in the plugin TOML"
+            "oper-harp-verif.path in the TOML configuration"
         )
 
     case_dir_value = args.case_dir or os.environ.get("CASEDIR") or os.getcwd()
@@ -186,7 +186,7 @@ def configured_settings(args):
             or any(not isinstance(part, str) or not part for part in command)
         ):
             fail(
-                "plugin TOML setting "
+                "TOML configuration setting "
                 f"submission.types.tactusharpverif_group.MODULES.{name} "
                 "must be a non-empty list of strings"
             )
