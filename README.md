@@ -120,6 +120,8 @@ The script reads `harpverif.verif_home` and `oper-harp-verif.path` from the plug
 environment variables and the `--verif-home` / `--harpscripts-home` options
 override those values. It expands `@CASEDIR@` using `$CASEDIR` when set, or the
 current working directory otherwise; `--case-dir` can override that location.
+Environment variables in configured paths (for example `$SCRATCH` or
+`@SCRATCH@`) are expanded, and the script reports an error if one is unset.
 Before launching the apps, it runs the system module commands configured under
 `submission.types.tactusharpverif_group.MODULES`, including the configured HARP
 module.

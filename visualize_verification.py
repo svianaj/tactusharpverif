@@ -92,6 +92,14 @@ def _configured_path(value, setting, case_dir, verif_home=None):
             return str(case_dir)
         if macro == "HARPVERIF.VERIF_HOME" and verif_home is not None:
             return str(verif_home)
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", macro):
+            value = os.environ.get(macro)
+            if value:
+                return value
+            fail(
+                f"environment variable {macro!r} in plugin TOML setting "
+                f"{setting} is not set"
+            )
         fail(f"cannot resolve @{macro}@ in plugin TOML setting {setting}")
 
     expanded = re.sub(r"@([^@]+)@", replace_macro, value)
