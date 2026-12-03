@@ -435,7 +435,7 @@ class ConfigHarpverify:
             os.path.join(self.home, self.rdss_path)
         ]
         exp_args["post"]["plot_output"] = [
-            os.path.join(self.home,/ self.pngs_path)
+            os.path.join(self.home, self.pngs_path)
         ]
         exp_args["verif"]["fcst_path"] = ""
         exp_args["verif"]["fcst_template"] = paths
