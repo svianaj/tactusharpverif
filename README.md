@@ -43,6 +43,7 @@ archiving fails the corresponding task rather than being treated as success.
    [`tactusharpverif_plugin.toml`](./tactusharpverif_plugin.toml). In particular:
    - `general.case` : A name for the verification exercise. Results will be stored in a folder with this name.
    - `harpverif.verif_home` : Writable root for generated configs, linked FCTABLES, RDS and plots
+   - `harpverif.times.start` and either `harpverif.times.end` or `harpverif.times.forecast_range` configure the verification period.
    - `harpverif.reference_model` selects a model name from `harpverif.experiments` for `scorecards.ref_model`.
    - `harpverif.fcst_type` selects the HARP configuration template and parameter-scaling file: use `"det"` for deterministic verification or `"eps"` for ensemble verification.
    - `harpverif.obs_step` must be a positive whole-hour interval, and the forecast range must be divisible by it so the generated lead-time sequence reaches the forecast end.

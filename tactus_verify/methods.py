@@ -84,33 +84,33 @@ class ConfigHarpverify:
         ):
             raise ValueError(f"Invalid verification case name: {self.case!r}")
 
-        self.start = self._required_setting("general.times.start")
-        start_datetime = self._parse_datetime(self.start, "general.times.start")
+        self.start = self._required_setting("harpverif.times.start")
+        start_datetime = self._parse_datetime(self.start, "harpverif.times.start")
         self.forecast_range = self.platform.get_value(
-            "general.times.forecast_range"
+            "harpverif.times.forecast_range"
         )
-        configured_end = self.platform.get_value("general.times.end")
+        configured_end = self.platform.get_value("harpverif.times.end")
         if configured_end not in (None, ""):
-            end_datetime = self._parse_datetime(configured_end, "general.times.end")
+            end_datetime = self._parse_datetime(configured_end, "harpverif.times.end")
             duration_seconds = (end_datetime - start_datetime).total_seconds()
             if duration_seconds < 0:
                 raise ValueError(
-                    "general.times.end must not be earlier than "
-                    "general.times.start"
+                    "harpverif.times.end must not be earlier than "
+                    "harpverif.times.start"
                 )
             if duration_seconds % 3600:
                 raise ValueError(
-                    "general.times.end must be a whole number of hours after "
-                    "general.times.start"
+                    "harpverif.times.end must be a whole number of hours after "
+                    "harpverif.times.start"
                 )
             self.forecast_range_nr = int(duration_seconds // 3600)
         else:
             self.forecast_range = self._required_setting(
-                "general.times.forecast_range"
+                "harpverif.times.forecast_range"
             )
             self.forecast_range_nr = self._duration_to_hours( self.forecast_range)
             if self.forecast_range_nr < 0:
-                raise ValueError("general.times.forecast_range must not be negative")
+                raise ValueError("harpverif.times.forecast_range must not be negative")
             end_datetime = start_datetime + timedelta(hours=self.forecast_range_nr)
         if self.forecast_range_nr % self.obs_step:
             raise ValueError(

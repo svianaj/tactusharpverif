@@ -14,7 +14,7 @@
   obstables_path="/hpcperm/snh02/DE_Verification/merged_obstables_allsources/"
   reference_model="IFS"
 
-[general.times]
+[harpverif.times]
   cycle_length = "PT24H"
   end = "2026-11-25T00:00:00Z"
   forecast_range = "PT36H"
